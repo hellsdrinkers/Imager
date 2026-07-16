@@ -1,0 +1,2645 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Gerador de imagens por inteligência artificial usando Puter.js, Three.js e NVIDIA NIM.">
+    <title>Imagine AI — Gerador de Imagens 3D & Nvidia NIM</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #09090f;
+            --surface: rgba(21, 21, 31, 0.82);
+            --surface-strong: #171722;
+            --surface-soft: #20202e;
+            --border: rgba(255, 255, 255, 0.10);
+            --border-strong: rgba(255, 255, 255, 0.18);
+            --text: #f7f7fb;
+            --muted: #a9a9b8;
+            --primary: #8b5cf6;
+            --primary-strong: #7447e8;
+            --secondary: #22d3ee;
+            --success: #34d399;
+            --danger: #fb7185;
+            --warning: #fbbf24;
+            --shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+            --radius-lg: 28px;
+            --radius-md: 18px;
+            --radius-sm: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            background:
+                radial-gradient(circle at 10% 0%, rgba(139, 92, 246, 0.18), transparent 34rem),
+                radial-gradient(circle at 100% 20%, rgba(34, 211, 238, 0.12), transparent 32rem),
+                var(--bg);
+            color: var(--text);
+            font-family:
+                Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+                "Segoe UI", sans-serif;
+        }
+
+        button,
+        textarea,
+        select {
+            font: inherit;
+        }
+
+        button {
+            color: inherit;
+        }
+
+        button:focus-visible,
+        textarea:focus-visible,
+        select:focus-visible {
+            outline: 3px solid rgba(34, 211, 238, 0.38);
+            outline-offset: 2px;
+        }
+
+        .app-shell {
+            width: min(1440px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 24px 0 56px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-mark {
+            display: grid;
+            width: 44px;
+            height: 44px;
+            place-items: center;
+            border: 1px solid rgba(255, 255, 255, 0.20);
+            border-radius: 14px;
+            background:
+                linear-gradient(135deg, rgba(139, 92, 246, 0.95), rgba(34, 211, 238, 0.82));
+            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.28);
+            font-size: 22px;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+        }
+
+        .brand-subtitle {
+            margin: 2px 0 0;
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+
+        .auth-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .auth-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 0.83rem;
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            background: var(--warning);
+            box-shadow: 0 0 18px currentColor;
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+        }
+
+        .button {
+            display: inline-flex;
+            min-height: 44px;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            border: 1px solid transparent;
+            border-radius: 13px;
+            padding: 0 17px;
+            cursor: pointer;
+            font-weight: 750;
+            transition:
+                transform 160ms ease,
+                background 160ms ease,
+                border-color 160ms ease,
+                opacity 160ms ease;
+        }
+
+        .button:hover:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        .button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .button:disabled {
+            cursor: not-allowed;
+            opacity: 0.56;
+        }
+
+        .button-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-strong));
+            box-shadow: 0 14px 32px rgba(139, 92, 246, 0.24);
+        }
+
+        .button-primary:hover:not(:disabled) {
+            box-shadow: 0 16px 38px rgba(139, 92, 246, 0.34);
+        }
+
+        .button-secondary {
+            border-color: var(--border);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .button-secondary:hover:not(:disabled) {
+            border-color: var(--border-strong);
+            background: rgba(255, 255, 255, 0.09);
+        }
+
+        .button-danger {
+            border-color: rgba(251, 113, 133, 0.22);
+            background: rgba(251, 113, 133, 0.10);
+            color: #fecdd3;
+        }
+
+        .hero {
+            display: grid;
+            grid-template-columns: minmax(340px, 0.84fr) minmax(440px, 1.16fr);
+            gap: 24px;
+            align-items: stretch;
+        }
+
+        .panel {
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            background: var(--surface);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+        }
+
+        .control-panel {
+            padding: clamp(22px, 3vw, 36px);
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(139, 92, 246, 0.24);
+            border-radius: 999px;
+            padding: 7px 11px;
+            background: rgba(139, 92, 246, 0.10);
+            color: #ddd1ff;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            max-width: 640px;
+            margin: 0;
+            font-size: clamp(2.15rem, 4.2vw, 4.8rem);
+            line-height: 0.98;
+            letter-spacing: -0.055em;
+        }
+
+        .gradient-text {
+            background: linear-gradient(90deg, #c4b5fd, #67e8f9);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .lead {
+            max-width: 680px;
+            margin: 18px 0 28px;
+            color: var(--muted);
+            font-size: 1rem;
+            line-height: 1.72;
+        }
+
+        .field {
+            display: grid;
+            gap: 9px;
+        }
+
+        .field + .field {
+            margin-top: 18px;
+        }
+
+        .field-label-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        label {
+            font-size: 0.87rem;
+            font-weight: 780;
+        }
+
+        .field-helper,
+        .character-count {
+            color: var(--muted);
+            font-size: 0.76rem;
+        }
+
+        textarea,
+        select {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: rgba(7, 7, 13, 0.56);
+            color: var(--text);
+        }
+
+        textarea {
+            min-height: 176px;
+            resize: vertical;
+            padding: 17px;
+            line-height: 1.56;
+        }
+
+        textarea::placeholder {
+            color: #777787;
+        }
+
+        textarea:hover,
+        select:hover {
+            border-color: var(--border-strong);
+        }
+
+        textarea:focus,
+        select:focus {
+            border-color: rgba(34, 211, 238, 0.48);
+        }
+
+        .presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 11px;
+        }
+
+        .preset-chip {
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 11px;
+            background: rgba(255, 255, 255, 0.035);
+            color: #d8d8e3;
+            cursor: pointer;
+            font-size: 0.76rem;
+            transition: border-color 160ms ease, background 160ms ease;
+        }
+
+        .preset-chip:hover {
+            border-color: rgba(139, 92, 246, 0.54);
+            background: rgba(139, 92, 246, 0.10);
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .compact-field {
+            display: grid;
+            gap: 8px;
+        }
+
+        select {
+            min-height: 46px;
+            padding: 0 12px;
+            cursor: pointer;
+        }
+
+        select:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            margin-top: 18px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 13px 14px;
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .toggle-copy strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 0.86rem;
+        }
+
+        .toggle-copy span {
+            display: block;
+            color: var(--muted);
+            font-size: 0.74rem;
+            line-height: 1.42;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-flex;
+            flex: 0 0 auto;
+            width: 48px;
+            height: 28px;
+        }
+
+        .switch input {
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+        }
+
+        .switch-track {
+            position: absolute;
+            inset: 0;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: #2b2b38;
+            cursor: pointer;
+            transition: background 160ms ease, border-color 160ms ease;
+        }
+
+        .switch-track::after {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            content: "";
+            transition: transform 160ms ease;
+        }
+
+        .switch input:checked + .switch-track {
+            border-color: rgba(52, 211, 153, 0.46);
+            background: rgba(52, 211, 153, 0.68);
+        }
+
+        .switch input:checked + .switch-track::after {
+            transform: translateX(20px);
+        }
+
+        .generate-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .generate-button {
+            min-height: 54px;
+            font-size: 0.96rem;
+        }
+
+        .keyboard-hint {
+            margin: 12px 0 0;
+            color: var(--muted);
+            font-size: 0.74rem;
+            text-align: center;
+        }
+
+        kbd {
+            border: 1px solid var(--border-strong);
+            border-bottom-width: 2px;
+            border-radius: 6px;
+            padding: 2px 6px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #ededf6;
+            font-family: inherit;
+            font-size: 0.7rem;
+        }
+
+        .preview-panel {
+            position: relative;
+            display: flex;
+            min-height: 760px;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .preview-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            border-bottom: 1px solid var(--border);
+            padding: 18px 20px;
+        }
+
+        .preview-heading {
+            margin: 0;
+            font-size: 0.93rem;
+        }
+
+        .preview-subheading {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: 0.74rem;
+        }
+
+        .preview-stage {
+            position: relative;
+            display: grid;
+            min-height: 0;
+            flex: 1;
+            place-items: center;
+            padding: 22px;
+            background:
+                linear-gradient(rgba(255, 255, 255, 0.027) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.027) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+
+        .empty-state {
+            max-width: 430px;
+            text-align: center;
+        }
+
+        .empty-icon {
+            display: grid;
+            width: 74px;
+            height: 74px;
+            margin: 0 auto 18px;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.045);
+            font-size: 30px;
+        }
+
+        .empty-state h2 {
+            margin: 0 0 9px;
+            font-size: 1.18rem;
+        }
+
+        .empty-state p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .loading-state {
+            display: none;
+            width: min(100%, 560px);
+            text-align: center;
+        }
+
+        .loading-state.visible {
+            display: block;
+        }
+
+        .loader-art {
+            position: relative;
+            width: min(100%, 430px);
+            aspect-ratio: 1;
+            margin: 0 auto 22px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            background:
+                linear-gradient(
+                    110deg,
+                    rgba(255, 255, 255, 0.04) 8%,
+                    rgba(255, 255, 255, 0.11) 18%,
+                    rgba(255, 255, 255, 0.04) 33%
+                );
+            background-size: 200% 100%;
+            animation: shimmer 1.45s linear infinite;
+        }
+
+        .loader-art::before,
+        .loader-art::after {
+            position: absolute;
+            border-radius: 50%;
+            content: "";
+            filter: blur(10px);
+        }
+
+        .loader-art::before {
+            top: 19%;
+            left: 15%;
+            width: 42%;
+            height: 42%;
+            background: rgba(139, 92, 246, 0.22);
+        }
+
+        .loader-art::after {
+            right: 10%;
+            bottom: 12%;
+            width: 50%;
+            height: 50%;
+            background: rgba(34, 211, 238, 0.15);
+        }
+
+        @keyframes shimmer {
+            to {
+                background-position-x: -200%;
+            }
+        }
+
+        .loading-state h2 {
+            margin: 0 0 8px;
+            font-size: 1.08rem;
+        }
+
+        .loading-state p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.84rem;
+        }
+
+        .result-view {
+            display: none;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .result-view.visible {
+            display: flex;
+        }
+
+        .image-frame {
+            position: relative;
+            display: flex;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            background: rgba(3, 3, 7, 0.65);
+        }
+
+        .image-frame img {
+            display: block;
+            max-width: 100%;
+            max-height: 660px;
+            object-fit: contain;
+        }
+
+        .preview-actions {
+            display: none;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            border-top: 1px solid var(--border);
+            padding: 16px 20px;
+        }
+
+        .preview-actions.visible {
+            display: grid;
+        }
+
+        .message {
+            display: none;
+            margin-top: 14px;
+            border: 1px solid rgba(251, 113, 133, 0.26);
+            border-radius: 12px;
+            padding: 12px 14px;
+            background: rgba(251, 113, 133, 0.08);
+            color: #fecdd3;
+            font-size: 0.82rem;
+            line-height: 1.48;
+        }
+
+        .message.visible {
+            display: block;
+        }
+
+        .gallery-section {
+            margin-top: 24px;
+            padding: clamp(20px, 3vw, 30px);
+        }
+
+        .section-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .section-header h2 {
+            margin: 0;
+            font-size: 1.18rem;
+        }
+
+        .section-header p {
+            margin: 6px 0 0;
+            color: var(--muted);
+            font-size: 0.82rem;
+        }
+
+        .gallery-empty {
+            border: 1px dashed var(--border-strong);
+            border-radius: 18px;
+            padding: 34px;
+            color: var(--muted);
+            text-align: center;
+            font-size: 0.84rem;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .gallery-card {
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .gallery-card-image {
+            display: grid;
+            aspect-ratio: 1;
+            place-items: center;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.34);
+        }
+
+        .gallery-card-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .gallery-card-body {
+            padding: 12px;
+        }
+
+        .gallery-prompt {
+            display: -webkit-box;
+            min-height: 38px;
+            margin: 0 0 10px;
+            overflow: hidden;
+            color: #e7e7f0;
+            font-size: 0.78rem;
+            line-height: 1.45;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .gallery-meta {
+            margin: 0 0 11px;
+            color: var(--muted);
+            font-size: 0.69rem;
+        }
+
+        .gallery-card-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }
+
+        .gallery-card-actions .button {
+            min-height: 36px;
+            padding: 0 9px;
+            font-size: 0.72rem;
+        }
+
+        .footer-note {
+            margin: 18px auto 0;
+            color: var(--muted);
+            font-size: 0.73rem;
+            line-height: 1.55;
+            text-align: center;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            clip-path: inset(50%);
+        }
+
+        @media (max-width: 1080px) {
+            .hero {
+                grid-template-columns: 1fr;
+            }
+
+            .preview-panel {
+                min-height: 650px;
+            }
+
+            .gallery-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 760px) {
+            .app-shell {
+                width: min(100% - 20px, 1440px);
+                padding-top: 14px;
+            }
+
+            .topbar {
+                align-items: flex-start;
+            }
+
+            .auth-status {
+                display: none;
+            }
+
+            .settings-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .generate-row {
+                grid-template-columns: 1fr;
+            }
+
+            .generate-row .button-secondary {
+                display: none;
+            }
+
+            .preview-panel {
+                min-height: 560px;
+            }
+
+            .preview-actions {
+                grid-template-columns: 1fr;
+            }
+
+            .gallery-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 500px) {
+            .brand-subtitle {
+                display: none;
+            }
+
+            .auth-area .button {
+                min-height: 40px;
+                padding-inline: 12px;
+                font-size: 0.78rem;
+            }
+
+            .control-panel {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 2.5rem;
+            }
+
+            .preview-stage {
+                padding: 12px;
+            }
+
+            .gallery-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .section-header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        /* Canvas de Fundo 3D */
+        #canvas-3d-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Botão de Configurações e Estilos do Modal */
+        .settings-btn {
+            position: relative;
+            display: inline-flex;
+            width: 44px;
+            height: 44px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: all 160ms ease;
+        }
+        .settings-btn:hover {
+            border-color: var(--border-strong);
+            background: rgba(255, 255, 255, 0.09);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 4, 8, 0.85);
+            backdrop-filter: blur(12px);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 250ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .modal-overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-content {
+            width: min(520px, calc(100vw - 32px));
+            padding: 30px;
+            position: relative;
+            transform: scale(0.95) translateY(10px);
+            transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+            border: 1px solid var(--border-strong);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+        }
+        .modal-overlay.open .modal-content {
+            transform: scale(1) translateY(0);
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 16px;
+            margin-bottom: 22px;
+        }
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #c4b5fd, #67e8f9);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .close-modal {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 2rem;
+            cursor: pointer;
+            padding: 0;
+            line-height: 1;
+            transition: color 150ms;
+        }
+        .close-modal:hover {
+            color: var(--danger);
+        }
+        .modal-body {
+            display: grid;
+            gap: 20px;
+        }
+        .modal-body label {
+            font-size: 0.86rem;
+            font-weight: 700;
+        }
+        .modal-body input[type="password"] {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: rgba(7, 7, 13, 0.7);
+            color: var(--text);
+            min-height: 48px;
+            padding: 0 16px;
+            transition: border-color 160ms;
+        }
+        .modal-body input[type="password"]:focus {
+            border-color: rgba(34, 211, 238, 0.48);
+            outline: none;
+        }
+        .modal-footer {
+            margin-top: 28px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        /* Abas do Estúdio 3D */
+        .preview-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.25);
+            margin: 0;
+            padding: 0;
+        }
+        .tab-button {
+            flex: 1;
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: var(--muted);
+            padding: 14px 16px;
+            font-weight: 750;
+            font-size: 0.84rem;
+            cursor: pointer;
+            transition: all 180ms ease;
+            text-align: center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .tab-button:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.02);
+        }
+        .tab-button.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+            background: rgba(139, 92, 246, 0.05);
+        }
+
+        /* Contêiner e Toolbar do Estúdio 3D */
+        .studio-3d-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            z-index: 5;
+        }
+        .studio-3d-container.visible {
+            display: block;
+        }
+        .studio-3d-toolbar {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(10, 10, 18, 0.88);
+            border: 1px solid var(--border-strong);
+            border-radius: 16px;
+            padding: 8px 18px;
+            backdrop-filter: blur(12px);
+            max-width: 92%;
+            flex-wrap: wrap;
+            justify-content: center;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+            animation: slideUp 300ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slideUp {
+            from { transform: translate(-50%, 15px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toolbar-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .toolbar-item label {
+            font-size: 0.72rem;
+            color: var(--muted);
+            font-weight: 500;
+        }
+        .toolbar-item select {
+            min-height: 32px;
+            padding: 0 8px;
+            font-size: 0.72rem;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.4);
+            border-color: var(--border);
+        }
+
+        /* Ajustes das Fontes */
+        body {
+            font-family: 'Outfit', -apple-system, sans-serif;
+        }
+        kbd, .keyboard-hint, .character-count, .gallery-meta, .field-helper {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .enhance-loading {
+            position: relative;
+            pointer-events: none;
+            opacity: 0.8;
+        }
+        .enhance-loading::after {
+            content: "";
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--text);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: inline-block;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Canvas de Fundo 3D -->
+    <canvas id="canvas-3d-bg"></canvas>
+
+    <!-- Modal de Configurações da Nvidia NIM -->
+    <div id="settingsModal" class="modal-overlay">
+        <div class="modal-content panel">
+            <div class="modal-header">
+                <h2>Configurações do Assistente</h2>
+                <button id="closeSettings" class="close-modal" type="button">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="field">
+                    <label for="nvidiaApiKey">Chave de API NVIDIA NIM</label>
+                    <input type="password" id="nvidiaApiKey" placeholder="Insira sua nvapi-..." />
+                    <span class="field-helper">A chave de API é salva localmente no seu navegador. Obtenha uma chave gratuita de testes em build.nvidia.com.</span>
+                </div>
+                <div class="field">
+                    <label for="textModel">Modelo de Texto (NVIDIA NIM)</label>
+                    <select id="textModel">
+                        <option value="nvidia/llama-3.1-nemotron-70b-instruct" selected>Llama 3.1 Nemotron 70B (Recomendado)</option>
+                        <option value="meta/llama-3.1-405b-instruct">Llama 3.1 405B (Mais avançado)</option>
+                        <option value="meta/llama3-70b-instruct">Llama 3 70B</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <div class="toggle-row" style="margin-top: 0;">
+                        <div class="toggle-copy">
+                            <strong>Fallback Automático no Puter AI</strong>
+                            <span>Se desmarcado ou se a chave falhar, a IA gratuita de texto do Puter será utilizada.</span>
+                        </div>
+                        <label class="switch">
+                            <input id="usePuterFallback" type="checkbox" checked disabled>
+                            <span class="switch-track"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="saveSettings" class="button button-primary" type="button">Salvar Configurações</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">✦</div>
+                <div>
+                    <p class="brand-title">Imagine AI</p>
+                    <p class="brand-subtitle">Gerador de imagens com Puter.js</p>
+                </div>
+            </div>
+
+            <div class="auth-area">
+                <div class="auth-status" aria-live="polite">
+                    <span id="statusDot" class="status-dot"></span>
+                    <span id="authStatusText">Verificando sessão...</span>
+                </div>
+                <button id="authButton" class="button button-secondary" type="button">
+                    Entrar no Puter
+                </button>
+                <button id="settingsButton" class="settings-btn" type="button" title="Configurações do Assistente">
+                    <span style="font-size: 1.15rem; line-height: 1;">⚙️</span>
+                </button>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div class="panel control-panel">
+                <div class="eyebrow">✦ Texto para imagem</div>
+
+                <h1>
+                    Transforme ideias em
+                    <span class="gradient-text">imagens únicas.</span>
+                </h1>
+
+                <p class="lead">
+                    Descreva a cena, escolha as configurações e deixe a inteligência
+                    artificial criar a imagem diretamente no navegador.
+                </p>
+
+                <form id="generatorForm" novalidate>
+                    <div class="field">
+                        <div class="field-label-row">
+                            <label for="prompt">Descreva a imagem</label>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <button id="enhanceButton" class="button button-secondary" type="button" style="min-height: 28px; padding: 0 10px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="Aprimorar prompt usando IA da NVIDIA ou Puter">
+                                    <span>🪄</span> <span id="enhanceButtonText">Aprimorar com IA</span>
+                                </button>
+                                <span id="characterCount" class="character-count">0 caracteres</span>
+                            </div>
+                        </div>
+
+                        <textarea
+                            id="prompt"
+                            maxlength="4000"
+                            placeholder="Exemplo: Uma cidade futurista brasileira à noite, prédios cobertos por jardins verticais, chuva refletindo luzes neon, fotografia cinematográfica, muitos detalhes..."
+                            required
+                        ></textarea>
+
+                        <div class="presets" aria-label="Sugestões de prompts">
+                            <button
+                                class="preset-chip"
+                                type="button"
+                                data-prompt="Um astronauta explorando uma floresta bioluminescente em um planeta distante, arte digital cinematográfica, iluminação volumétrica, extremamente detalhado"
+                            >
+                                🚀 Ficção científica
+                            </button>
+                            <button
+                                class="preset-chip"
+                                type="button"
+                                data-prompt="Uma cafeteria aconchegante em uma rua de Paris durante a chuva, luzes quentes, fotografia analógica, atmosfera romântica e realista"
+                            >
+                                ☕ Fotografia
+                            </button>
+                            <button
+                                class="preset-chip"
+                                type="button"
+                                data-prompt="Um samurai caminhando por um campo de flores sob a lua cheia, ilustração japonesa contemporânea, composição épica, cores vibrantes"
+                            >
+                                🌙 Ilustração
+                            </button>
+                            <button
+                                class="preset-chip"
+                                type="button"
+                                data-prompt="Um mascote robô amigável para uma startup de tecnologia, design 3D limpo, fundo simples, iluminação de estúdio, aparência premium"
+                            >
+                                🤖 Design 3D
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="settings-grid">
+                        <div class="compact-field">
+                            <label for="model">Modelo</label>
+                            <select id="model">
+                                <option value="gpt-image-2">GPT Image 2</option>
+                                <option value="gpt-image-1.5">GPT Image 1.5</option>
+                                <option value="gpt-image-1">GPT Image 1</option>
+                                <option value="gpt-image-1-mini">GPT Image 1 Mini</option>
+                            </select>
+                        </div>
+
+                        <div class="compact-field">
+                            <label for="quality">Qualidade</label>
+                            <select id="quality">
+                                <option value="low">Baixa — mais rápida</option>
+                                <option value="medium" selected>Média</option>
+                                <option value="high">Alta — mais detalhada</option>
+                                <option value="auto">Automática</option>
+                            </select>
+                        </div>
+
+                        <div class="compact-field">
+                            <label for="ratio">Proporção</label>
+                            <select id="ratio">
+                                <option value="1:1" selected>Quadrada — 1:1</option>
+                                <option value="16:9">Paisagem — 16:9</option>
+                                <option value="9:16">Vertical — 9:16</option>
+                                <option value="4:3">Clássica — 4:3</option>
+                                <option value="3:4">Retrato — 3:4</option>
+                                <option value="3:2">Fotográfica — 3:2</option>
+                                <option value="2:3">Retrato — 2:3</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div class="toggle-copy">
+                            <strong>Modo de teste</strong>
+                            <span>
+                                Retorna uma imagem de demonstração para validar a interface
+                                sem consumir créditos.
+                            </span>
+                        </div>
+
+                        <label class="switch" aria-label="Ativar modo de teste">
+                            <input id="testMode" type="checkbox">
+                            <span class="switch-track"></span>
+                        </label>
+                    </div>
+
+                    <div class="generate-row">
+                        <button id="generateButton" class="button button-primary generate-button" type="submit">
+                            <span aria-hidden="true">✦</span>
+                            <span id="generateButtonText">Gerar imagem</span>
+                        </button>
+
+                        <button id="randomPromptButton" class="button button-secondary" type="button">
+                            Surpreenda-me
+                        </button>
+                    </div>
+
+                    <p class="keyboard-hint">
+                        Use <kbd>Ctrl</kbd> + <kbd>Enter</kbd> para gerar.
+                    </p>
+
+                    <div id="errorMessage" class="message" role="alert"></div>
+                </form>
+            </div>
+
+            <div class="panel preview-panel">
+                <div class="preview-header">
+                    <div>
+                        <h2 class="preview-heading">Pré-visualização</h2>
+                        <p id="previewSubheading" class="preview-subheading">
+                            Sua criação aparecerá aqui.
+                        </p>
+                    </div>
+                    <span id="generationBadge" class="eyebrow" style="margin: 0;">Aguardando</span>
+                </div>
+                
+                <div class="preview-tabs">
+                    <button id="tab2d" class="tab-button active" type="button">🖼️ Visualização 2D</button>
+                    <button id="tab3d" class="tab-button" type="button">🪐 Estúdio 3D</button>
+                </div>
+
+                <div class="preview-stage">
+                    <div id="emptyState" class="empty-state">
+                        <div class="empty-icon" aria-hidden="true">🖼️</div>
+                        <h2>Comece com uma descrição</h2>
+                        <p>
+                            Quanto mais detalhes você fornecer sobre estilo, iluminação,
+                            enquadramento e atmosfera, mais direcionado será o resultado.
+                        </p>
+                    </div>
+
+                    <div id="loadingState" class="loading-state" aria-live="polite">
+                        <div class="loader-art" aria-hidden="true"></div>
+                        <h2>Criando sua imagem...</h2>
+                        <p id="loadingText">Preparando a geração.</p>
+                    </div>
+
+                    <div id="resultView" class="result-view">
+                        <div id="imageFrame" class="image-frame"></div>
+                    </div>
+
+                    <!-- Estúdio 3D Container -->
+                    <div id="studio3DContainer" class="studio-3d-container">
+                        <canvas id="canvas-3d-studio" style="width: 100%; height: 100%; display: block;"></canvas>
+                        <div id="studio3dToolbar" class="studio-3d-toolbar">
+                            <div class="toolbar-item">
+                                <label for="frameSelect">Moldura:</label>
+                                <select id="frameSelect">
+                                    <option value="frameless">Suspenso Sem Moldura</option>
+                                    <option value="neon" selected>Cyberpunk Neon</option>
+                                    <option value="wood">Madeira Rústica</option>
+                                    <option value="gold">Ouro Premium</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item">
+                                <label for="lightSelect">Luzes:</label>
+                                <select id="lightSelect">
+                                    <option value="cyberpunk" selected>Cyberpunk (Rosa/Azul)</option>
+                                    <option value="studio">Estúdio Quente</option>
+                                    <option value="neon-purple">Neon Roxo</option>
+                                    <option value="cold">Luz Fria</option>
+                                </select>
+                            </div>
+                            <div class="toolbar-item" style="gap: 4px;">
+                                <input id="autoRotateCheck" type="checkbox" checked style="cursor: pointer; width: 14px; height: 14px; margin: 0;">
+                                <label for="autoRotateCheck" style="cursor: pointer; margin: 0;">Girar</label>
+                            </div>
+                            <button id="reset3dCamera" class="button button-secondary" style="min-height: 28px; padding: 0 8px; font-size: 0.7rem; border-radius: 6px; margin: 0;" type="button">Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="previewActions" class="preview-actions">
+                    <button id="downloadButton" class="button button-primary" type="button">
+                        ⬇ Baixar imagem
+                    </button>
+                    <button id="reusePromptButton" class="button button-secondary" type="button">
+                        ↻ Reutilizar prompt
+                    </button>
+                    <button id="newImageButton" class="button button-secondary" type="button">
+                        ＋ Nova imagem
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section class="panel gallery-section">
+            <div class="section-header">
+                <div>
+                    <h2>Galeria desta sessão</h2>
+                    <p>As imagens permanecem disponíveis enquanto esta página estiver aberta.</p>
+                </div>
+
+                <button id="clearGalleryButton" class="button button-danger" type="button" disabled>
+                    Limpar galeria
+                </button>
+            </div>
+
+            <div id="galleryEmpty" class="gallery-empty">
+                Nenhuma imagem foi gerada nesta sessão.
+            </div>
+
+            <div id="galleryGrid" class="gallery-grid" aria-live="polite"></div>
+        </section>
+
+        <p class="footer-note">
+            Aplicação demonstrativa construída com Puter.js. A geração real pode solicitar
+            autenticação e consentimento de uso na conta Puter do usuário.
+        </p>
+    </main>
+
+    <script src="https://js.puter.com/v2/"></script>
+
+    <script>
+        "use strict";
+
+        const elements = {
+            form: document.getElementById("generatorForm"),
+            prompt: document.getElementById("prompt"),
+            characterCount: document.getElementById("characterCount"),
+            model: document.getElementById("model"),
+            quality: document.getElementById("quality"),
+            ratio: document.getElementById("ratio"),
+            testMode: document.getElementById("testMode"),
+            generateButton: document.getElementById("generateButton"),
+            generateButtonText: document.getElementById("generateButtonText"),
+            randomPromptButton: document.getElementById("randomPromptButton"),
+            errorMessage: document.getElementById("errorMessage"),
+            authButton: document.getElementById("authButton"),
+            authStatusText: document.getElementById("authStatusText"),
+            statusDot: document.getElementById("statusDot"),
+            emptyState: document.getElementById("emptyState"),
+            loadingState: document.getElementById("loadingState"),
+            loadingText: document.getElementById("loadingText"),
+            resultView: document.getElementById("resultView"),
+            imageFrame: document.getElementById("imageFrame"),
+            previewActions: document.getElementById("previewActions"),
+            previewSubheading: document.getElementById("previewSubheading"),
+            generationBadge: document.getElementById("generationBadge"),
+            downloadButton: document.getElementById("downloadButton"),
+            reusePromptButton: document.getElementById("reusePromptButton"),
+            newImageButton: document.getElementById("newImageButton"),
+            galleryEmpty: document.getElementById("galleryEmpty"),
+            galleryGrid: document.getElementById("galleryGrid"),
+            clearGalleryButton: document.getElementById("clearGalleryButton"),
+            
+            // Novos elementos 3D & Nvidia
+            settingsButton: document.getElementById("settingsButton"),
+            settingsModal: document.getElementById("settingsModal"),
+            closeSettings: document.getElementById("closeSettings"),
+            saveSettings: document.getElementById("saveSettings"),
+            nvidiaApiKey: document.getElementById("nvidiaApiKey"),
+            textModel: document.getElementById("textModel"),
+            enhanceButton: document.getElementById("enhanceButton"),
+            enhanceButtonText: document.getElementById("enhanceButtonText"),
+            tab2d: document.getElementById("tab2d"),
+            tab3d: document.getElementById("tab3d"),
+            studio3DContainer: document.getElementById("studio3DContainer"),
+            frameSelect: document.getElementById("frameSelect"),
+            lightSelect: document.getElementById("lightSelect"),
+            autoRotateCheck: document.getElementById("autoRotateCheck"),
+            reset3dCamera: document.getElementById("reset3dCamera")
+        };
+
+        const randomPrompts = [
+            "Uma biblioteca monumental construída dentro de uma árvore milenar, raios de sol atravessando as folhas, pessoas lendo em plataformas suspensas, fantasia realista, muitos detalhes",
+            "Retrato editorial de uma mulher usando moda futurista inspirada na Amazônia, fundo de estúdio, iluminação dramática, fotografia de alta moda",
+            "Uma pequena casa moderna no topo de uma montanha coberta de neve, céu estrelado, luz quente nas janelas, fotografia arquitetônica cinematográfica",
+            "Um mercado noturno brasileiro em uma cidade cyberpunk, letreiros luminosos em português, chuva, pessoas caminhando, enquadramento cinematográfico",
+            "Um dragão feito de nuvens sobrevoando um oceano ao nascer do sol, pintura digital épica, escala monumental, luz dourada",
+            "Embalagem premium para uma marca de café brasileiro, estética minimalista, composição de produto em estúdio, materiais realistas, fundo sofisticado"
+        ];
+
+        let currentResult = null;
+        let generationTimer = null;
+        let generationStartedAt = null;
+        const sessionGallery = [];
+
+        // ==========================================
+        // BACKGROUND 3D (SISTEMA DE PARTÍCULAS CÓSMICAS)
+        // ==========================================
+        let bgScene, bgCamera, bgRenderer, bgParticles;
+        const particleCount = 2500;
+        let particlePositions, particleVelocities;
+        let vortexStrength = 0.0;
+        let explosionStrength = 0.0;
+        let mouseX = 0, mouseY = 0;
+
+        function init3DBackground() {
+            const canvas = document.getElementById("canvas-3d-bg");
+            if (!canvas) return;
+
+            bgScene = new THREE.Scene();
+            bgCamera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+            bgCamera.position.z = 320;
+
+            bgRenderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            bgRenderer.setSize(window.innerWidth, window.innerHeight);
+            bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const pTexture = createCircularParticleTexture();
+
+            const geometry = new THREE.BufferGeometry();
+            particlePositions = new Float32Array(particleCount * 3);
+            particleVelocities = new Float32Array(particleCount * 3);
+            const particleColors = new Float32Array(particleCount * 3);
+
+            const color1 = new THREE.Color('#8b5cf6'); // roxo
+            const color2 = new THREE.Color('#22d3ee'); // ciano
+
+            for (let i = 0; i < particleCount; i++) {
+                particlePositions[i * 3] = (Math.random() - 0.5) * 800;
+                particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 800;
+                particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 800;
+
+                particleVelocities[i * 3] = (Math.random() - 0.5) * 0.3;
+                particleVelocities[i * 3 + 1] = (Math.random() - 0.5) * 0.3;
+                particleVelocities[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
+
+                const mixColor = color1.clone().lerp(color2, Math.random());
+                particleColors[i * 3] = mixColor.r;
+                particleColors[i * 3 + 1] = mixColor.g;
+                particleColors[i * 3 + 2] = mixColor.b;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(particleColors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 3.5,
+                map: pTexture,
+                transparent: true,
+                opacity: 0.65,
+                vertexColors: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            bgParticles = new THREE.Points(geometry, material);
+            bgScene.add(bgParticles);
+
+            window.addEventListener('mousemove', (e) => {
+                mouseX = (e.clientX - window.innerWidth / 2) * 0.04;
+                mouseY = (e.clientY - window.innerHeight / 2) * 0.04;
+            });
+
+            animate3DBackground();
+        }
+
+        function createCircularParticleTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            grad.addColorStop(0.3, 'rgba(230, 210, 255, 0.7)');
+            grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(8, 8, 8, 0, Math.PI * 2);
+            ctx.fill();
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        function animate3DBackground() {
+            requestAnimationFrame(animate3DBackground);
+
+            const targetVortex = elements.generateButton.disabled ? 1.0 : 0.0;
+            vortexStrength = THREE.MathUtils.lerp(vortexStrength, targetVortex, 0.08);
+            
+            if (explosionStrength > 0.01) {
+                explosionStrength -= 0.02;
+            } else {
+                explosionStrength = 0.0;
+            }
+
+            bgCamera.position.x += (mouseX - bgCamera.position.x) * 0.03;
+            bgCamera.position.y += (-mouseY - bgCamera.position.y) * 0.03;
+            bgCamera.lookAt(bgScene.position);
+
+            const positions = bgParticles.geometry.attributes.position.array;
+
+            for (let i = 0; i < particleCount; i++) {
+                const x = positions[i * 3];
+                const y = positions[i * 3 + 1];
+                const z = positions[i * 3 + 2];
+                const r = Math.sqrt(x*x + z*z) + 1;
+
+                let dx = particleVelocities[i * 3];
+                let dy = particleVelocities[i * 3 + 1];
+                let dz = particleVelocities[i * 3 + 2];
+
+                if (vortexStrength > 0.01) {
+                    const tx = -z / r;
+                    const tz = x / r;
+                    const rx = -x / r;
+                    const rz = -z / r;
+
+                    const pullX = rx * 1.8;
+                    const pullZ = rz * 1.8;
+                    const spinX = tx * 2.8;
+                    const spinZ = tz * 2.8;
+
+                    dx = THREE.MathUtils.lerp(dx, pullX + spinX, vortexStrength);
+                    dz = THREE.MathUtils.lerp(dz, pullZ + spinZ, vortexStrength);
+                    dy = THREE.MathUtils.lerp(dy, -y * 0.05, vortexStrength);
+                }
+
+                if (explosionStrength > 0.01) {
+                    const dist = Math.sqrt(x*x + y*y + z*z) + 1;
+                    dx += (x / dist) * 16.0 * explosionStrength;
+                    dy += (y / dist) * 16.0 * explosionStrength;
+                    dz += (z / dist) * 16.0 * explosionStrength;
+                }
+
+                positions[i * 3] += dx;
+                positions[i * 3 + 1] += dy;
+                positions[i * 3 + 2] += dz;
+
+                const dTotal = Math.sqrt(positions[i*3]*positions[i*3] + positions[i*3+1]*positions[i*3+1] + positions[i*3+2]*positions[i*3+2]);
+                if (dTotal > 800 || (vortexStrength > 0.9 && dTotal < 12)) {
+                    positions[i * 3] = (Math.random() - 0.5) * 800;
+                    positions[i * 3 + 1] = (Math.random() - 0.5) * 800;
+                    positions[i * 3 + 2] = (Math.random() - 0.5) * 800;
+                }
+            }
+
+            bgParticles.geometry.attributes.position.needsUpdate = true;
+            bgParticles.rotation.y += 0.0006;
+
+            bgRenderer.render(bgScene, bgCamera);
+        }
+
+        function triggerBgExplosion() {
+            explosionStrength = 1.0;
+        }
+
+        // ==========================================
+        // ESTÚDIO 3D (VISUALIZADOR INTERATIVO DE QUADROS)
+        // ==========================================
+        let studioScene, studioCamera, studioRenderer, studioControls;
+        let studio3DActive = false;
+        let currentArtMesh = null;
+        let currentFrameMesh = null;
+        let studioLights = {};
+        let shadowPlane = null;
+        let gridHelper = null;
+        let currentTexture = null;
+
+        function init3DStudio() {
+            const canvas = document.getElementById("canvas-3d-studio");
+            if (!canvas) return;
+
+            studioScene = new THREE.Scene();
+            studioScene.background = new THREE.Color(0x09090e);
+            studioScene.fog = new THREE.FogExp2(0x09090e, 0.045);
+
+            studioCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+            studioCamera.position.set(0, 0.5, 8.5);
+
+            studioRenderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, preserveDrawingBuffer: true });
+            studioRenderer.shadowMap.enabled = true;
+            studioRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            studioRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+            studioRenderer.toneMappingExposure = 1.1;
+
+            studioControls = new THREE.OrbitControls(studioCamera, studioRenderer.domElement);
+            studioControls.enableDamping = true;
+            studioControls.dampingFactor = 0.05;
+            studioControls.maxDistance = 14;
+            studioControls.minDistance = 2.5;
+            studioControls.maxPolarAngle = Math.PI / 2 + 0.05;
+
+            setupStudioLights();
+
+            gridHelper = new THREE.GridHelper(40, 40, 0x8b5cf6, 0x171725);
+            gridHelper.position.y = -3.2;
+            studioScene.add(gridHelper);
+
+            setupFloorShadow();
+
+            // Renderizar textura padrão inicial no Estúdio 3D
+            loadTextureIn3D(createPlaceholderTexture(), "Modelo de Teste", 1);
+
+            animate3DStudio();
+        }
+
+        function setupStudioLights() {
+            const ambient = new THREE.AmbientLight(0xffffff, 0.15);
+            studioScene.add(ambient);
+            studioLights.ambient = ambient;
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(5, 8, 5);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.bias = -0.001;
+            studioScene.add(dirLight);
+            studioLights.dir = dirLight;
+
+            const pLight1 = new THREE.PointLight(0xff007f, 3.0, 15);
+            pLight1.position.set(-4.5, 2.5, 3.5);
+            pLight1.castShadow = true;
+            studioScene.add(pLight1);
+            studioLights.point1 = pLight1;
+
+            const pLight2 = new THREE.PointLight(0x00ffff, 3.0, 15);
+            pLight2.position.set(4.5, 2.5, 3.5);
+            pLight2.castShadow = true;
+            studioScene.add(pLight2);
+            studioLights.point2 = pLight2;
+
+            const backLight = new THREE.PointLight(0x00ffff, 2.0, 10);
+            backLight.position.set(0, 0.2, -1.8);
+            studioScene.add(backLight);
+            studioLights.back = backLight;
+        }
+
+        function setupFloorShadow() {
+            const shadowGeo = new THREE.PlaneGeometry(12, 12);
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+            grad.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+            grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 64);
+            const shadowTex = new THREE.CanvasTexture(canvas);
+
+            const shadowMat = new THREE.MeshBasicMaterial({
+                map: shadowTex,
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false
+            });
+            shadowPlane = new THREE.Mesh(shadowGeo, shadowMat);
+            shadowPlane.rotation.x = -Math.PI / 2;
+            shadowPlane.position.y = -3.19;
+            studioScene.add(shadowPlane);
+        }
+
+        function loadTextureIn3D(texture, label = "imagem", aspect = 1) {
+            currentTexture = texture;
+
+            if (currentArtMesh) studioScene.remove(currentArtMesh);
+            if (currentFrameMesh) studioScene.remove(currentFrameMesh);
+
+            let w = 4.0;
+            let h = 4.0;
+            if (aspect >= 1) {
+                h = 4.0 / aspect;
+            } else {
+                w = 4.0 * aspect;
+            }
+
+            const artGeo = new THREE.BoxGeometry(w, h, 0.08);
+            const sideMat = new THREE.MeshStandardMaterial({ color: 0x16161b, roughness: 0.7, metalness: 0.2 });
+            const frontMat = new THREE.MeshStandardMaterial({
+                map: texture,
+                roughness: 0.15,
+                metalness: 0.15,
+                bumpScale: 0.05
+            });
+
+            const materials = [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat];
+            currentArtMesh = new THREE.Mesh(artGeo, materials);
+            currentArtMesh.castShadow = true;
+            currentArtMesh.receiveShadow = true;
+            currentArtMesh.position.y = 0.2;
+            studioScene.add(currentArtMesh);
+
+            update3DFrameStyle();
+            resetStudioCamera();
+        }
+
+        function update3DFrameStyle() {
+            if (!currentArtMesh) return;
+            if (currentFrameMesh) studioScene.remove(currentFrameMesh);
+
+            const style = elements.frameSelect.value;
+            const w = currentArtMesh.geometry.parameters.width;
+            const h = currentArtMesh.geometry.parameters.height;
+
+            const frameGroup = new THREE.Group();
+            frameGroup.position.copy(currentArtMesh.position);
+
+            if (style === "frameless") {
+                const backGeo = new THREE.BoxGeometry(w + 0.35, h + 0.35, 0.02);
+                const backMat = new THREE.MeshPhysicalMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.25,
+                    roughness: 0.05,
+                    metalness: 0.1,
+                    transmission: 0.9,
+                    thickness: 0.4
+                });
+                const backing = new THREE.Mesh(backGeo, backMat);
+                backing.position.z = -0.06;
+                frameGroup.add(backing);
+
+                const supGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.06, 16);
+                const supMat = new THREE.MeshStandardMaterial({ color: 0xdcdcdc, metalness: 0.95, roughness: 0.08 });
+                
+                const corners = [
+                    { x: -w/2 - 0.08, y: -h/2 - 0.08 },
+                    { x: w/2 + 0.08, y: -h/2 - 0.08 },
+                    { x: -w/2 - 0.08, y: h/2 + 0.08 },
+                    { x: w/2 + 0.08, y: h/2 + 0.08 }
+                ];
+                
+                corners.forEach(c => {
+                    const sup = new THREE.Mesh(supGeo, supMat);
+                    sup.rotation.x = Math.PI / 2;
+                    sup.position.set(c.x, c.y, -0.03);
+                    frameGroup.add(sup);
+                });
+
+                if (studioLights.back) studioLights.back.intensity = 0.5;
+
+            } else if (style === "neon") {
+                const borderThickness = 0.12;
+                const frameGeo = new THREE.BoxGeometry(w + borderThickness, h + borderThickness, 0.09);
+                const neonColor = elements.lightSelect.value === "cyberpunk" ? 0x00f3ff : 0x8b5cf6;
+                
+                const frameMat = new THREE.MeshStandardMaterial({
+                    color: 0x101015,
+                    roughness: 0.4,
+                    metalness: 0.8
+                });
+                const frameOuter = new THREE.Mesh(frameGeo, frameMat);
+                frameOuter.position.z = -0.01;
+                frameGroup.add(frameOuter);
+
+                const lightGeo = new THREE.BoxGeometry(w + borderThickness + 0.04, h + borderThickness + 0.04, 0.015);
+                const lightMat = new THREE.MeshBasicMaterial({
+                    color: neonColor,
+                    transparent: true,
+                    opacity: 0.95
+                });
+                const neonLine = new THREE.Mesh(lightGeo, lightMat);
+                neonLine.position.z = -0.05;
+                frameGroup.add(neonLine);
+
+                if (studioLights.back) {
+                    studioLights.back.color.setHex(neonColor);
+                    studioLights.back.intensity = 3.5;
+                }
+
+            } else if (style === "wood") {
+                const thick = 0.32;
+                const depth = 0.16;
+                const frameGeo = new THREE.BoxGeometry(w + thick, h + thick, depth);
+                const frameMat = new THREE.MeshStandardMaterial({
+                    color: 0x543a24,
+                    roughness: 0.85,
+                    metalness: 0.05
+                });
+                const frameOuter = new THREE.Mesh(frameGeo, frameMat);
+                frameOuter.position.z = 0.02;
+                frameGroup.add(frameOuter);
+
+                if (studioLights.back) studioLights.back.intensity = 0.2;
+
+            } else if (style === "gold") {
+                const thick = 0.24;
+                const depth = 0.14;
+                const frameGeo = new THREE.BoxGeometry(w + thick, h + thick, depth);
+                const frameMat = new THREE.MeshStandardMaterial({
+                    color: 0xdab834,
+                    roughness: 0.2,
+                    metalness: 0.9,
+                    clearcoat: 0.4
+                });
+                const frameOuter = new THREE.Mesh(frameGeo, frameMat);
+                frameOuter.position.z = 0.015;
+                frameGroup.add(frameOuter);
+
+                if (studioLights.back) studioLights.back.intensity = 0.65;
+            }
+
+            currentFrameMesh = frameGroup;
+            studioScene.add(currentFrameMesh);
+        }
+
+        function update3DLighting() {
+            const preset = elements.lightSelect.value;
+            if (!studioLights.point1 || !studioLights.point2) return;
+
+            if (preset === "cyberpunk") {
+                studioLights.point1.color.setHex(0xff007f);
+                studioLights.point1.intensity = 4.0;
+                studioLights.point2.color.setHex(0x00ffff);
+                studioLights.point2.intensity = 4.0;
+                studioScene.background.setHex(0x07070b);
+                studioScene.fog.color.setHex(0x07070b);
+                if (gridHelper) gridHelper.material.color.setHex(0x8b5cf6);
+            } else if (preset === "studio") {
+                studioLights.point1.color.setHex(0xffaa44);
+                studioLights.point1.intensity = 3.0;
+                studioLights.point2.color.setHex(0xffebd6);
+                studioLights.point2.intensity = 2.0;
+                studioScene.background.setHex(0x110d0a);
+                studioScene.fog.color.setHex(0x110d0a);
+                if (gridHelper) gridHelper.material.color.setHex(0xff8811);
+            } else if (preset === "neon-purple") {
+                studioLights.point1.color.setHex(0x9d4edd);
+                studioLights.point1.intensity = 4.5;
+                studioLights.point2.color.setHex(0xe0aaff);
+                studioLights.point2.intensity = 2.5;
+                studioScene.background.setHex(0x08050e);
+                studioScene.fog.color.setHex(0x08050e);
+                if (gridHelper) gridHelper.material.color.setHex(0x9d4edd);
+            } else if (preset === "cold") {
+                studioLights.point1.color.setHex(0x7fb3d5);
+                studioLights.point1.intensity = 2.5;
+                studioLights.point2.color.setHex(0xffffff);
+                studioLights.point2.intensity = 3.0;
+                studioScene.background.setHex(0x06090c);
+                studioScene.fog.color.setHex(0x06090c);
+                if (gridHelper) gridHelper.material.color.setHex(0x2299ff);
+            }
+
+            if (elements.frameSelect.value === "neon") {
+                update3DFrameStyle();
+            }
+        }
+
+        function resetStudioCamera() {
+            if (studioCamera && studioControls) {
+                studioCamera.position.set(0, 0.4, 7.8);
+                studioControls.target.set(0, 0.2, 0);
+                studioControls.update();
+                
+                if (currentArtMesh && currentFrameMesh) {
+                    currentArtMesh.rotation.set(0, 0, 0);
+                    currentFrameMesh.rotation.set(0, 0, 0);
+                }
+            }
+        }
+
+        function resizeStudio() {
+            if (!studio3DActive || !studioCamera || !studioRenderer) return;
+            const width = elements.studio3DContainer.clientWidth;
+            const height = elements.studio3DContainer.clientHeight;
+            if (width > 0 && height > 0) {
+                studioCamera.aspect = width / height;
+                studioCamera.updateProjectionMatrix();
+                studioRenderer.setSize(width, height);
+            }
+        }
+
+        function animate3DStudio() {
+            requestAnimationFrame(animate3DStudio);
+
+            if (studio3DActive) {
+                if (elements.autoRotateCheck.checked && currentArtMesh && currentFrameMesh) {
+                    const rotSpeed = 0.003;
+                    currentArtMesh.rotation.y += rotSpeed;
+                    currentFrameMesh.rotation.y += rotSpeed;
+                } else if (currentArtMesh && currentFrameMesh) {
+                    currentFrameMesh.rotation.y = currentArtMesh.rotation.y;
+                }
+
+                studioControls.update();
+                studioRenderer.render(studioScene, studioCamera);
+            }
+        }
+
+        function handleWindowResize() {
+            if (bgCamera && bgRenderer) {
+                bgCamera.aspect = window.innerWidth / window.innerHeight;
+                bgCamera.updateProjectionMatrix();
+                bgRenderer.setSize(window.innerWidth, window.innerHeight);
+            }
+            resizeStudio();
+        }
+
+        // Alternador de Abas (2D / 3D)
+        function switchTab(tab) {
+            if (tab === "2d") {
+                elements.tab2d.classList.add("active");
+                elements.tab3d.classList.remove("active");
+                elements.studio3DContainer.classList.remove("visible");
+                
+                if (!currentResult) {
+                    elements.emptyState.style.display = "block";
+                    elements.resultView.classList.remove("visible");
+                } else {
+                    elements.resultView.classList.add("visible");
+                    elements.emptyState.style.display = "none";
+                }
+                studio3DActive = false;
+            } else {
+                elements.tab2d.classList.remove("active");
+                elements.tab3d.classList.add("active");
+                elements.studio3DContainer.classList.add("visible");
+                elements.resultView.classList.remove("visible");
+                elements.emptyState.style.display = "none";
+                studio3DActive = true;
+                
+                setTimeout(() => {
+                    resizeStudio();
+                    resetStudioCamera();
+                }, 50);
+            }
+        }
+
+        elements.tab2d.addEventListener("click", () => switchTab("2d"));
+        elements.tab3d.addEventListener("click", () => switchTab("3d"));
+
+        // ==========================================
+        // CONFIGURAÇÕES & ASSISTENTE DE PROMPT NVIDIA NIM
+        // ==========================================
+        function initSettings() {
+            const savedKey = localStorage.getItem("imagine_ai_nvidia_key") || "";
+            const savedModel = localStorage.getItem("imagine_ai_text_model") || "nvidia/llama-3.1-nemotron-70b-instruct";
+            
+            elements.nvidiaApiKey.value = savedKey;
+            elements.textModel.value = savedModel;
+
+            elements.settingsButton.addEventListener("click", () => {
+                elements.settingsModal.classList.add("open");
+            });
+
+            elements.closeSettings.addEventListener("click", () => {
+                elements.settingsModal.classList.remove("open");
+            });
+
+            elements.settingsModal.addEventListener("click", (e) => {
+                if (e.target === elements.settingsModal) {
+                    elements.settingsModal.classList.remove("open");
+                }
+            });
+
+            elements.saveSettings.addEventListener("click", () => {
+                localStorage.setItem("imagine_ai_nvidia_key", elements.nvidiaApiKey.value.trim());
+                localStorage.setItem("imagine_ai_text_model", elements.textModel.value);
+                elements.settingsModal.classList.remove("open");
+                
+                const originalText = elements.saveSettings.textContent;
+                elements.saveSettings.textContent = "Salvo! ✓";
+                setTimeout(() => {
+                    elements.saveSettings.textContent = originalText;
+                }, 1500);
+            });
+        }
+
+        async function aprimorarPromptIA(originalPrompt) {
+            const nvidiaKey = localStorage.getItem("imagine_ai_nvidia_key");
+            const textModel = localStorage.getItem("imagine_ai_text_model") || "nvidia/llama-3.1-nemotron-70b-instruct";
+            
+            const systemPrompt = `Você é um engenheiro de prompt especialista. Melhore e enriqueça o prompt do usuário para geração de imagem por IA.
+Instruções:
+1. Retorne APENAS o prompt final aprimorado.
+2. Não adicione saudações, introduções ou notas explicativas.
+3. Se possível, retorne o prompt final em INGLÊS (pois as IAs de imagem entendem melhor em inglês), mesmo se o usuário inseriu em português.
+4. Adicione detalhes de estilo (por exemplo, digital art, photorealistic, cinematic lighting, 8k resolution, octane render, etc.), enquadramento e detalhes de composição.
+Prompt original: "${originalPrompt}"`;
+
+            if (nvidiaKey && nvidiaKey.startsWith("nvapi-")) {
+                try {
+                    const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${nvidiaKey}`
+                        },
+                        body: JSON.stringify({
+                            model: textModel,
+                            messages: [
+                                { role: "user", content: systemPrompt }
+                            ],
+                            temperature: 0.7,
+                            max_tokens: 500
+                        })
+                    });
+                    
+                    if (!response.ok) {
+                        const errData = await response.json();
+                        throw new Error(errData.error?.message || `Erro HTTP ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    const enhanced = data.choices?.[0]?.message?.content?.trim();
+                    if (enhanced) return cleanPromptResponse(enhanced);
+                } catch (error) {
+                    console.warn("API Nvidia NIM falhou, tentando fallback Puter:", error);
+                }
+            }
+            
+            if (typeof puter !== "undefined" && puter.ai?.chat) {
+                try {
+                    const response = await puter.ai.chat(systemPrompt);
+                    if (response) return cleanPromptResponse(response);
+                } catch (error) {
+                    console.error("Puter AI chat falhou também:", error);
+                }
+            }
+            
+            throw new Error("Não foi possível aprimorar o prompt. Verifique suas configurações e conexão.");
+        }
+
+        function cleanPromptResponse(text) {
+            let cleaned = text.trim();
+            if (cleaned.startsWith('"') && cleaned.endsWith('"')) {
+                cleaned = cleaned.slice(1, -1);
+            } else if (cleaned.startsWith("'") && cleaned.endsWith("'")) {
+                cleaned = cleaned.slice(1, -1);
+            }
+            cleaned = cleaned.replace(/^(prompt aprimorado|enhanced prompt|prompt):\s*/i, "");
+            return cleaned;
+        }
+
+        async function handleEnhancePrompt() {
+            const promptVal = elements.prompt.value.trim();
+            if (!promptVal) {
+                setError("Escreva uma ideia básica antes de aprimorar.");
+                elements.prompt.focus();
+                return;
+            }
+
+            setError("");
+            elements.enhanceButton.disabled = true;
+            elements.enhanceButton.classList.add("enhance-loading");
+            elements.enhanceButtonText.textContent = "Aprimorando...";
+
+            try {
+                const enhanced = await aprimorarPromptIA(promptVal);
+                
+                elements.prompt.value = "";
+                let index = 0;
+                
+                function typeNextChar() {
+                    if (index < enhanced.length) {
+                        elements.prompt.value += enhanced.charAt(index);
+                        index++;
+                        updateCharacterCount();
+                        elements.prompt.scrollTop = elements.prompt.scrollHeight;
+                        setTimeout(typeNextChar, 6);
+                    } else {
+                        elements.enhanceButton.disabled = false;
+                        elements.enhanceButton.classList.remove("enhance-loading");
+                        elements.enhanceButtonText.textContent = "Aprimorar com IA";
+                        elements.prompt.focus();
+                    }
+                }
+                
+                typeNextChar();
+            } catch (error) {
+                console.error(error);
+                setError(error.message || "Erro ao aprimorar prompt.");
+                elements.enhanceButton.disabled = false;
+                elements.enhanceButton.classList.remove("enhance-loading");
+                elements.enhanceButtonText.textContent = "Aprimorar com IA";
+            }
+        }
+
+        // ==========================================
+        // FLUXO E MÉTODOS ORIGINAIS (COM INTEGRAÇÃO 3D)
+        // ==========================================
+
+        function updateCharacterCount() {
+            const length = elements.prompt.value.length;
+            elements.characterCount.textContent =
+                `${length.toLocaleString("pt-BR")} ${length === 1 ? "caractere" : "caracteres"}`;
+        }
+
+        function setError(message = "") {
+            elements.errorMessage.textContent = message;
+            elements.errorMessage.classList.toggle("visible", Boolean(message));
+        }
+
+        function setGenerating(isGenerating) {
+            elements.generateButton.disabled = isGenerating;
+            elements.randomPromptButton.disabled = isGenerating;
+            elements.authButton.disabled = isGenerating;
+            elements.model.disabled = isGenerating;
+            elements.quality.disabled = isGenerating;
+            elements.ratio.disabled = isGenerating || elements.model.value !== "gpt-image-2";
+            elements.testMode.disabled = isGenerating;
+            elements.enhanceButton.disabled = isGenerating;
+
+            elements.generateButtonText.textContent =
+                isGenerating ? "Gerando..." : "Gerar imagem";
+
+            if (isGenerating) {
+                elements.emptyState.style.display = "none";
+                elements.resultView.classList.remove("visible");
+                elements.studio3DContainer.classList.remove("visible");
+                elements.loadingState.classList.add("visible");
+                elements.previewActions.classList.remove("visible");
+                elements.generationBadge.textContent = "Gerando";
+                elements.previewSubheading.textContent = "A IA está transformando seu texto em imagem.";
+                startElapsedTimer();
+            } else {
+                elements.loadingState.classList.remove("visible");
+                stopElapsedTimer();
+                
+                triggerBgExplosion();
+                
+                if (elements.tab3d.classList.contains("active")) {
+                    elements.studio3DContainer.classList.add("visible");
+                    elements.resultView.classList.remove("visible");
+                } else {
+                    elements.resultView.classList.add("visible");
+                    elements.studio3DContainer.classList.remove("visible");
+                }
+            }
+        }
+
+        function startElapsedTimer() {
+            stopElapsedTimer();
+            generationStartedAt = Date.now();
+
+            const update = () => {
+                const elapsedSeconds = Math.max(
+                    0,
+                    Math.floor((Date.now() - generationStartedAt) / 1000)
+                );
+                elements.loadingText.textContent =
+                    `Processando há ${elapsedSeconds} ${elapsedSeconds === 1 ? "segundo" : "segundos"}...`;
+            };
+
+            update();
+            generationTimer = window.setInterval(update, 1000);
+        }
+
+        function stopElapsedTimer() {
+            if (generationTimer !== null) {
+                window.clearInterval(generationTimer);
+                generationTimer = null;
+            }
+        }
+
+        function parseRatio(value) {
+            const [width, height] = value.split(":").map(Number);
+            return { w: width, h: height };
+        }
+
+        function normalizeFileName(prompt) {
+            const normalized = prompt
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "")
+                .slice(0, 48);
+
+            const timestamp = new Date()
+                .toISOString()
+                .replace(/[:.]/g, "-");
+
+            return `${normalized || "imagem-ia"}-${timestamp}.png`;
+        }
+
+        function extractErrorMessage(error) {
+            if (!error) {
+                return "Não foi possível gerar a imagem. Tente novamente.";
+            }
+
+            if (typeof error === "string") {
+                return error;
+            }
+
+            return (
+                error.msg ||
+                error.message ||
+                error.error?.message ||
+                "Não foi possível gerar a imagem. Verifique a sessão do Puter e tente novamente."
+            );
+        }
+
+        function downloadDataUrl(dataUrl, prompt) {
+            if (!dataUrl) {
+                setError("A imagem ainda não está disponível para download.");
+                return;
+            }
+
+            const link = document.createElement("a");
+            link.href = dataUrl;
+            link.download = normalizeFileName(prompt);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        }
+
+        function showResult(result) {
+            currentResult = result;
+
+            const displayImage = result.imageElement;
+            displayImage.className = "";
+            displayImage.alt = `Imagem gerada por IA. Prompt: ${result.prompt}`;
+
+            elements.imageFrame.replaceChildren(displayImage);
+            
+            if (elements.tab3d.classList.contains("active")) {
+                elements.studio3DContainer.classList.add("visible");
+                elements.resultView.classList.remove("visible");
+            } else {
+                elements.resultView.classList.add("visible");
+                elements.studio3DContainer.classList.remove("visible");
+            }
+            
+            elements.previewActions.classList.add("visible");
+            elements.generationBadge.textContent = result.testMode ? "Teste concluído" : "Concluído";
+            elements.previewSubheading.textContent =
+                `${result.model} • qualidade ${result.quality} • ${result.ratioLabel}`;
+
+            const loader = new THREE.TextureLoader();
+            loader.load(result.src, (tex) => {
+                let aspect = 1;
+                if (result.imageElement.naturalWidth && result.imageElement.naturalHeight) {
+                    aspect = result.imageElement.naturalWidth / result.imageElement.naturalHeight;
+                } else {
+                    const ratioVal = elements.ratio.value;
+                    const dims = parseRatio(ratioVal);
+                    aspect = dims.w / dims.h;
+                }
+                loadTextureIn3D(tex, result.prompt, aspect);
+            });
+        }
+
+        function createGalleryCard(result, index) {
+            const card = document.createElement("article");
+            card.className = "gallery-card";
+
+            const imageArea = document.createElement("div");
+            imageArea.className = "gallery-card-image";
+
+            const image = new Image();
+            image.src = result.src;
+            image.alt = `Miniatura da imagem gerada: ${result.prompt}`;
+            image.loading = "lazy";
+            imageArea.appendChild(image);
+
+            const body = document.createElement("div");
+            body.className = "gallery-card-body";
+
+            const prompt = document.createElement("p");
+            prompt.className = "gallery-prompt";
+            prompt.textContent = result.prompt;
+
+            const meta = document.createElement("p");
+            meta.className = "gallery-meta";
+            meta.textContent =
+                `${result.model} • ${result.quality} • ${result.ratioLabel}`;
+
+            const actions = document.createElement("div");
+            actions.className = "gallery-card-actions";
+
+            const useButton = document.createElement("button");
+            useButton.className = "button button-secondary";
+            useButton.type = "button";
+            useButton.textContent = "Usar prompt";
+            useButton.addEventListener("click", () => {
+                elements.prompt.value = result.prompt;
+                updateCharacterCount();
+                elements.prompt.focus();
+                
+                const img = new Image();
+                img.src = result.src;
+                img.onload = () => {
+                    const res = {
+                        prompt: result.prompt,
+                        model: result.model,
+                        quality: result.quality,
+                        ratioLabel: result.ratioLabel,
+                        testMode: result.testMode,
+                        src: result.src,
+                        imageElement: img
+                    };
+                    showResult(res);
+                };
+                
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            });
+
+            const downloadButton = document.createElement("button");
+            downloadButton.className = "button button-secondary";
+            downloadButton.type = "button";
+            downloadButton.textContent = "Baixar";
+            downloadButton.addEventListener("click", () => {
+                downloadDataUrl(result.src, result.prompt);
+            });
+
+            actions.append(useButton, downloadButton);
+            body.append(prompt, meta, actions);
+            card.append(imageArea, body);
+            card.dataset.galleryIndex = String(index);
+
+            return card;
+        }
+
+        function renderGallery() {
+            elements.galleryGrid.replaceChildren();
+
+            sessionGallery.forEach((result, index) => {
+                elements.galleryGrid.appendChild(createGalleryCard(result, index));
+            });
+
+            const hasItems = sessionGallery.length > 0;
+            elements.galleryEmpty.style.display = hasItems ? "none" : "block";
+            elements.clearGalleryButton.disabled = !hasItems;
+        }
+
+        async function updateAuthStatus() {
+            if (typeof puter === "undefined") {
+                elements.authStatusText.textContent = "Puter.js indisponível";
+                elements.statusDot.classList.remove("connected");
+                elements.authButton.disabled = true;
+                return;
+            }
+
+            try {
+                const signedIn = puter.auth.isSignedIn();
+
+                if (signedIn) {
+                    let label = "Conectado ao Puter";
+
+                    try {
+                        const user = await puter.auth.getUser();
+                        if (user?.username) {
+                            label = `@${user.username}`;
+                        }
+                    } catch {
+                        // A autenticação está válida, mesmo que o perfil não seja carregado.
+                    }
+
+                    elements.authStatusText.textContent = label;
+                    elements.statusDot.classList.add("connected");
+                    elements.authButton.textContent = "Conta conectada";
+                } else {
+                    elements.authStatusText.textContent = "Não conectado";
+                    elements.statusDot.classList.remove("connected");
+                    elements.authButton.textContent = "Entrar no Puter";
+                }
+            } catch (error) {
+                elements.authStatusText.textContent = "Status indisponível";
+                elements.statusDot.classList.remove("connected");
+                console.error("Falha ao verificar autenticação:", error);
+            }
+        }
+
+        async function handleSignIn() {
+            setError("");
+
+            if (typeof puter === "undefined") {
+                setError("Não foi possível carregar o Puter.js. Confira sua conexão com a internet.");
+                return;
+            }
+
+            if (puter.auth.isSignedIn()) {
+                await updateAuthStatus();
+                return;
+            }
+
+            try {
+                elements.authButton.disabled = true;
+                elements.authButton.textContent = "Conectando...";
+                await puter.auth.signIn();
+                await updateAuthStatus();
+            } catch (error) {
+                setError(extractErrorMessage(error));
+                await updateAuthStatus();
+            } finally {
+                elements.authButton.disabled = false;
+            }
+        }
+
+        async function generateImage(event) {
+            event?.preventDefault();
+            setError("");
+
+            const prompt = elements.prompt.value.trim();
+
+            if (!prompt) {
+                setError("Escreva uma descrição antes de gerar a imagem.");
+                elements.prompt.focus();
+                return;
+            }
+
+            if (typeof puter === "undefined" || !puter.ai?.txt2img) {
+                setError(
+                    "O Puter.js não foi carregado. Verifique sua conexão com a internet e recarregue a página."
+                );
+                return;
+            }
+
+            const model = elements.model.value;
+            const quality = elements.quality.value;
+            const ratioLabel = elements.ratio.value;
+            const testMode = elements.testMode.checked;
+
+            const options = {
+                model,
+                quality,
+                test_mode: testMode
+            };
+
+            // A documentação atual permite proporções arbitrárias no GPT Image 2.
+            // Para modelos anteriores, a proporção é omitida para preservar compatibilidade.
+            if (model === "gpt-image-2") {
+                options.ratio = parseRatio(ratioLabel);
+            }
+
+            try {
+                setGenerating(true);
+
+                const imageElement = await puter.ai.txt2img(prompt, options);
+
+                if (!(imageElement instanceof HTMLImageElement) || !imageElement.src) {
+                    throw new Error("A API não retornou uma imagem válida.");
+                }
+
+                const result = {
+                    prompt,
+                    model,
+                    quality,
+                    ratioLabel: model === "gpt-image-2" ? ratioLabel : "automática",
+                    testMode,
+                    src: imageElement.src,
+                    imageElement,
+                    createdAt: new Date()
+                };
+
+                sessionGallery.unshift({
+                    ...result,
+                    imageElement: null
+                });
+
+                showResult(result);
+                renderGallery();
+                await updateAuthStatus();
+            } catch (error) {
+                console.error("Erro ao gerar imagem:", error);
+                elements.emptyState.style.display = "block";
+                elements.resultView.classList.remove("visible");
+                elements.studio3DContainer.classList.remove("visible");
+                elements.previewActions.classList.remove("visible");
+                elements.generationBadge.textContent = "Erro";
+                elements.previewSubheading.textContent = "A geração não pôde ser concluída.";
+                setError(extractErrorMessage(error));
+            } finally {
+                setGenerating(false);
+            }
+        }
+
+        function applyPrompt(prompt) {
+            elements.prompt.value = prompt;
+            updateCharacterCount();
+            elements.prompt.focus();
+        }
+
+        elements.prompt.addEventListener("input", updateCharacterCount);
+
+        elements.prompt.addEventListener("keydown", (event) => {
+            if (event.ctrlKey && event.key === "Enter") {
+                event.preventDefault();
+                elements.form.requestSubmit();
+            }
+        });
+
+        document.querySelectorAll("[data-prompt]").forEach((button) => {
+            button.addEventListener("click", () => {
+                applyPrompt(button.dataset.prompt || "");
+            });
+        });
+
+        elements.randomPromptButton.addEventListener("click", () => {
+            const prompt =
+                randomPrompts[Math.floor(Math.random() * randomPrompts.length)];
+            applyPrompt(prompt);
+        });
+
+        elements.model.addEventListener("change", () => {
+            const isGptImage2 = elements.model.value === "gpt-image-2";
+            elements.ratio.disabled = !isGptImage2;
+
+            if (!isGptImage2 && elements.quality.value === "auto") {
+                elements.quality.value = "medium";
+            }
+
+            Array.from(elements.quality.options).forEach((option) => {
+                if (option.value === "auto") {
+                    option.disabled = !isGptImage2;
+                }
+            });
+        });
+
+        elements.form.addEventListener("submit", generateImage);
+        elements.authButton.addEventListener("click", handleSignIn);
+
+        elements.downloadButton.addEventListener("click", () => {
+            if (currentResult) {
+                downloadDataUrl(currentResult.src, currentResult.prompt);
+            }
+        });
+
+        elements.reusePromptButton.addEventListener("click", () => {
+            if (currentResult) {
+                applyPrompt(currentResult.prompt);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+        });
+
+        elements.newImageButton.addEventListener("click", () => {
+            elements.prompt.value = "";
+            updateCharacterCount();
+            elements.prompt.focus();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        elements.clearGalleryButton.addEventListener("click", () => {
+            sessionGallery.length = 0;
+            renderGallery();
+        });
+
+        window.addEventListener("load", async () => {
+            updateCharacterCount();
+            renderGallery();
+            
+            // Inicializações 3D, Nvidia e Controles
+            init3DBackground();
+            init3DStudio();
+            initSettings();
+            
+            elements.frameSelect.addEventListener("change", update3DFrameStyle);
+            elements.lightSelect.addEventListener("change", update3DLighting);
+            elements.reset3dCamera.addEventListener("click", resetStudioCamera);
+            elements.enhanceButton.addEventListener("click", handleEnhancePrompt);
+
+            window.addEventListener("resize", handleWindowResize);
+            
+            elements.model.dispatchEvent(new Event("change"));
+            await updateAuthStatus();
+        });
+    </script>
+</body>
+</html>
